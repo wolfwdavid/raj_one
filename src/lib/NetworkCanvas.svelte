@@ -6,6 +6,17 @@
 	const PARTICLES = 2400;
 	const MAX_DPR = 1.5;
 
+	// A live "gateway" particle that links out to another property.
+	// Drop the real custom domain into `href` here (or pass a `portal` prop) once it's live.
+	let {
+		portal = { label: 'RAJ · TWO', href: 'https://wolfwdavid.github.io/raj_two/' }
+	}: { portal?: { label: string; href: string } } = $props();
+
+	// Where the gateway sits in the field, and its accent hue.
+	const PORTAL_ANGLE = -Math.PI * 0.62;
+	const PORTAL_RADIUS = 0.86;
+	const PORTAL_HUE = 190;
+
 	interface Particle {
 		angle: number; // base polar angle
 		radius: number; // base distance from core (0..1 of max)
@@ -21,6 +32,8 @@
 	}
 
 	let canvas: HTMLCanvasElement;
+	let portalEl: HTMLAnchorElement;
+	let portalHot = false; // true while the gateway label is hovered/focused
 
 	function gaussian(): number {
 		// Box–Muller, clamped
@@ -152,6 +165,45 @@
 			ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
 			ctx.fill();
 
+			// gateway node — a distinct, brighter particle wired out to another property
+			const pa = PORTAL_ANGLE + rot;
+			const pr = PORTAL_RADIUS * maxR;
+			const px = cx + Math.cos(pa) * pr;
+			const py = cy + Math.sin(pa) * pr * 0.78;
+
+			// filament tying the gateway back to the core
+			ctx.strokeStyle = `hsla(${PORTAL_HUE}, 92%, 78%, ${0.16 + 0.1 * Math.sin(t * 0.002)})`;
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.moveTo(cx, cy);
+			ctx.lineTo(px, py);
+			ctx.stroke();
+
+			// pulsing ring + bright glow, lifting on hover
+			const ringR = (9 + (portalHot ? 5 : 0)) + 2.5 * Math.sin(t * 0.004);
+			const pg = ctx.createRadialGradient(px, py, 0, px, py, ringR * 2.2);
+			pg.addColorStop(0, 'rgba(232, 250, 255, 0.95)');
+			pg.addColorStop(0.35, `hsla(${PORTAL_HUE}, 100%, 78%, ${portalHot ? 0.8 : 0.6})`);
+			pg.addColorStop(1, `hsla(${PORTAL_HUE}, 100%, 60%, 0)`);
+			ctx.fillStyle = pg;
+			ctx.beginPath();
+			ctx.arc(px, py, ringR * 2.2, 0, Math.PI * 2);
+			ctx.fill();
+
+			ctx.strokeStyle = `hsla(${PORTAL_HUE}, 100%, 82%, ${portalHot ? 0.95 : 0.65})`;
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.arc(px, py, ringR, 0, Math.PI * 2);
+			ctx.stroke();
+
+			// ride the interactive label on top of the node
+			if (portalEl) {
+				portalEl.style.left = px + 'px';
+				portalEl.style.top = py + 'px';
+				portalEl.style.opacity = '1';
+				portalEl.classList.toggle('flip', px > w * 0.6);
+			}
+
 			// wide ambient halo
 			g = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * 0.95);
 			g.addColorStop(0, 'rgba(40, 90, 220, 0.10)');
@@ -172,6 +224,23 @@
 
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
 
+<a
+	bind:this={portalEl}
+	class="portal"
+	href={portal.href}
+	target="_blank"
+	rel="noopener noreferrer"
+	title={portal.href}
+	onmouseenter={() => (portalHot = true)}
+	onmouseleave={() => (portalHot = false)}
+	onfocus={() => (portalHot = true)}
+	onblur={() => (portalHot = false)}
+>
+	<span class="dot" aria-hidden="true"></span>
+	<span class="label">{portal.label}</span>
+	<span class="arrow" aria-hidden="true">↗</span>
+</a>
+
 <style>
 	canvas {
 		position: fixed;
@@ -179,5 +248,71 @@
 		width: 100vw;
 		height: 100vh;
 		display: block;
+	}
+
+	.portal {
+		position: fixed;
+		left: 0;
+		top: 0;
+		/* nudged to the right of the node so the glowing dot stays visible */
+		transform: translate(0.85rem, -50%);
+		opacity: 0; /* revealed on the first frame once positioned */
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.28rem 0.6rem;
+		white-space: nowrap;
+		text-decoration: none;
+		font-family: 'Share Tech Mono', monospace;
+		font-size: 0.62rem;
+		letter-spacing: 0.2em;
+		color: #dff4ff;
+		border: 1px solid rgba(120, 210, 255, 0.4);
+		border-radius: 999px;
+		background: rgba(6, 16, 40, 0.6);
+		backdrop-filter: blur(2px);
+		box-shadow: 0 0 14px rgba(90, 200, 255, 0.35);
+		cursor: pointer;
+		pointer-events: auto;
+		z-index: 50;
+		transition:
+			box-shadow 0.25s ease,
+			border-color 0.25s ease,
+			background 0.25s ease;
+	}
+	.portal:global(.flip) {
+		/* flip to the left of the node near the right edge of the screen */
+		transform: translate(calc(-100% - 0.85rem), -50%);
+	}
+	.portal:hover,
+	.portal:focus-visible {
+		border-color: rgba(160, 235, 255, 0.95);
+		box-shadow: 0 0 24px rgba(120, 220, 255, 0.75);
+		background: rgba(12, 30, 70, 0.72);
+		outline: none;
+	}
+
+	.portal .dot {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: #e8faff;
+		box-shadow: 0 0 8px rgba(150, 230, 255, 0.95);
+		animation: portal-pulse 1.8s ease-in-out infinite;
+	}
+	.portal .arrow {
+		color: #8fd6ff;
+	}
+
+	@keyframes portal-pulse {
+		0%,
+		100% {
+			opacity: 0.55;
+			transform: scale(0.85);
+		}
+		50% {
+			opacity: 1;
+			transform: scale(1.15);
+		}
 	}
 </style>

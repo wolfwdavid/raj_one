@@ -7,13 +7,16 @@
 	onMount(() => startSim());
 
 	const money = (n: number) => '$' + n.toLocaleString('en-US');
+
+	// Gateway node wired into the network — swap `href` for the real domain when it's live.
+	const portal = { label: 'RAJ · TWO', href: 'https://wolfwdavid.github.io/raj_two/' };
 </script>
 
 <svelte:head>
 	<title>R.A.J. // OPS</title>
 </svelte:head>
 
-<NetworkCanvas />
+<NetworkCanvas {portal} />
 
 <div class="hud">
 	<header class="topbar">
