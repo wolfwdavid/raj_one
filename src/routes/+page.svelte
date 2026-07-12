@@ -3,20 +3,22 @@
 	import NetworkCanvas from '$lib/NetworkCanvas.svelte';
 	import HudPanel from '$lib/HudPanel.svelte';
 	import { sim, startSim } from '$lib/sim.svelte';
+	import { fleet, startFleetProbe } from '$lib/fleet.svelte';
+	import { SITES, siteUrl } from '$lib/sites';
 
-	onMount(() => startSim());
+	onMount(() => {
+		startSim();
+		startFleetProbe();
+	});
 
 	const money = (n: number) => '$' + n.toLocaleString('en-US');
-
-	// Gateway node wired into the network — swap `href` for the real domain when it's live.
-	const portal = { label: 'RAJ · TWO', href: 'https://wolfwdavid.github.io/raj_two/' };
 </script>
 
 <svelte:head>
 	<title>R.A.J. // OPS</title>
 </svelte:head>
 
-<NetworkCanvas {portal} />
+<NetworkCanvas />
 
 <div class="hud">
 	<header class="topbar">
@@ -51,6 +53,29 @@
 					<li>▸ {c}</li>
 				{/each}
 			</ul>
+		</HudPanel>
+
+		<HudPanel title="FLEET">
+			<div class="row">
+				<span>NODES</span><b>{fleet.total}</b>
+			</div>
+			<div class="row">
+				<span>ONLINE</span><b class="online-count">{fleet.online}</b>
+			</div>
+			<div class="bar"><i style:width={(fleet.probed / fleet.total) * 100 + '%'}></i></div>
+			<div class="fleet-grid">
+				{#each SITES as s (s.name)}
+					<a
+						class="cell {fleet.status[s.name]}"
+						href={siteUrl(s)}
+						target="_blank"
+						rel="noopener noreferrer"
+						title="{s.label} — {fleet.status[s.name].toUpperCase()}"
+					>
+						{s.n === 0 ? 'H' : s.n}
+					</a>
+				{/each}
+			</div>
 		</HudPanel>
 	</div>
 
@@ -205,6 +230,59 @@
 	.clients li {
 		padding: 0.16rem 0;
 		color: #9dc2f2;
+	}
+
+	.online-count {
+		color: #6cffb0;
+		text-shadow: 0 0 8px rgba(80, 255, 160, 0.6);
+	}
+
+	.fleet-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(1.35rem, 1fr));
+		gap: 2px;
+		margin-top: 0.45rem;
+		max-height: 9.5rem;
+		overflow-y: auto;
+		scrollbar-width: thin;
+		scrollbar-color: rgba(90, 160, 255, 0.35) transparent;
+	}
+	.cell {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		aspect-ratio: 1;
+		font-size: 0.52rem;
+		text-decoration: none;
+		color: #44608f;
+		border: 1px solid rgba(90, 160, 255, 0.12);
+		background: rgba(20, 40, 90, 0.15);
+	}
+	.cell.unknown {
+		animation: probe-pulse 1.6s ease-in-out infinite;
+	}
+	.cell.online {
+		color: #02040d;
+		background: #6cffb0;
+		border-color: #6cffb0;
+		box-shadow: 0 0 8px rgba(80, 255, 160, 0.7);
+		font-weight: 700;
+	}
+	.cell:hover {
+		border-color: rgba(160, 220, 255, 0.8);
+		color: #eaf5ff;
+	}
+	.cell.online:hover {
+		color: #02040d;
+	}
+	@keyframes probe-pulse {
+		0%,
+		100% {
+			opacity: 0.45;
+		}
+		50% {
+			opacity: 1;
+		}
 	}
 
 	.agent {

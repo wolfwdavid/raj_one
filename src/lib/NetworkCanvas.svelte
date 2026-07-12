@@ -6,16 +6,15 @@
 	const PARTICLES = 2400;
 	const MAX_DPR = 1.5;
 
-	// A live "gateway" particle that links out to another property.
-	// Drop the real custom domain into `href` here (or pass a `portal` prop) once it's live.
-	let {
-		portal = { label: 'RAJ · TWO', href: 'https://wolfwdavid.github.io/raj_two/' }
-	}: { portal?: { label: string; href: string } } = $props();
+	import { SITES, siteUrl, type FleetSite } from './sites';
+	import { fleet } from './fleet.svelte';
 
-	// Where the gateway sits in the field, and its accent hue.
-	const PORTAL_ANGLE = -Math.PI * 0.62;
-	const PORTAL_RADIUS = 0.86;
-	const PORTAL_HUE = 190;
+	// Fleet gateway nodes — every raj property is a particle in the field.
+	// Deterministic golden-angle spiral placement in the outer band, keyed by site number.
+	const GOLDEN = 2.399963;
+	const fleetAngle = (s: FleetSite) => s.n * GOLDEN;
+	const fleetRadius = (s: FleetSite) => 0.55 + 0.4 * ((s.n * 0.618034) % 1);
+	const HIT_RADIUS = 13; // px hover hit-test around each fleet node
 
 	interface Particle {
 		angle: number; // base polar angle
@@ -32,8 +31,9 @@
 	}
 
 	let canvas: HTMLCanvasElement;
-	let portalEl: HTMLAnchorElement;
-	let portalHot = false; // true while the gateway label is hovered/focused
+	let pillEl: HTMLAnchorElement | undefined = $state();
+	let pillHot = false; // true while the label pill itself is hovered/focused
+	let pillSite: FleetSite | null = $state(null); // fleet node currently under the pointer
 
 	function gaussian(): number {
 		// Box–Muller, clamped
@@ -98,6 +98,27 @@
 		window.addEventListener('resize', resize);
 
 		const xy = new Float32Array(PARTICLES * 2);
+		const fleetXY = new Float32Array(SITES.length * 2);
+		let mx = -1e5,
+			my = -1e5;
+		let hoveredIdx = -1;
+
+		function onMove(e: MouseEvent) {
+			mx = e.clientX;
+			my = e.clientY;
+		}
+		function onLeave() {
+			mx = -1e5;
+			my = -1e5;
+		}
+		function onClick() {
+			if (hoveredIdx >= 0) {
+				window.open(siteUrl(SITES[hoveredIdx]), '_blank', 'noopener');
+			}
+		}
+		window.addEventListener('mousemove', onMove);
+		document.addEventListener('mouseleave', onLeave);
+		canvas.addEventListener('click', onClick);
 
 		function frame(t: number) {
 			const cx = w / 2;
@@ -165,43 +186,75 @@
 			ctx.arc(cx, cy, coreR, 0, Math.PI * 2);
 			ctx.fill();
 
-			// gateway node — a distinct, brighter particle wired out to another property
-			const pa = PORTAL_ANGLE + rot;
-			const pr = PORTAL_RADIUS * maxR;
-			const px = cx + Math.cos(pa) * pr;
-			const py = cy + Math.sin(pa) * pr * 0.78;
+			// fleet nodes — every raj property, orbiting in the outer band
+			let hovered = -1;
+			let hoveredDist = HIT_RADIUS;
+			for (let i = 0; i < SITES.length; i++) {
+				const s = SITES[i];
+				const a = fleetAngle(s) + rot;
+				const r = fleetRadius(s) * maxR;
+				const x = cx + Math.cos(a) * r;
+				const y = cy + Math.sin(a) * r * 0.78;
+				fleetXY[i * 2] = x;
+				fleetXY[i * 2 + 1] = y;
 
-			// filament tying the gateway back to the core
-			ctx.strokeStyle = `hsla(${PORTAL_HUE}, 92%, 78%, ${0.16 + 0.1 * Math.sin(t * 0.002)})`;
-			ctx.lineWidth = 1;
-			ctx.beginPath();
-			ctx.moveTo(cx, cy);
-			ctx.lineTo(px, py);
-			ctx.stroke();
+				const d = Math.hypot(mx - x, my - y);
+				if (d < hoveredDist) {
+					hoveredDist = d;
+					hovered = i;
+				}
 
-			// pulsing ring + bright glow, lifting on hover
-			const ringR = (9 + (portalHot ? 5 : 0)) + 2.5 * Math.sin(t * 0.004);
-			const pg = ctx.createRadialGradient(px, py, 0, px, py, ringR * 2.2);
-			pg.addColorStop(0, 'rgba(232, 250, 255, 0.95)');
-			pg.addColorStop(0.35, `hsla(${PORTAL_HUE}, 100%, 78%, ${portalHot ? 0.8 : 0.6})`);
-			pg.addColorStop(1, `hsla(${PORTAL_HUE}, 100%, 60%, 0)`);
-			ctx.fillStyle = pg;
-			ctx.beginPath();
-			ctx.arc(px, py, ringR * 2.2, 0, Math.PI * 2);
-			ctx.fill();
+				const status = fleet.status[s.name];
+				const hue = CLUSTER_HUES[s.n % CLUSTER_HUES.length];
+				if (status === 'online') {
+					// live property: bright node, pulsing ring, filament back to the core
+					ctx.strokeStyle = `hsla(${hue}, 92%, 78%, ${0.14 + 0.08 * Math.sin(t * 0.002 + s.n)})`;
+					ctx.lineWidth = 1;
+					ctx.beginPath();
+					ctx.moveTo(cx, cy);
+					ctx.lineTo(x, y);
+					ctx.stroke();
 
-			ctx.strokeStyle = `hsla(${PORTAL_HUE}, 100%, 82%, ${portalHot ? 0.95 : 0.65})`;
-			ctx.lineWidth = 1.5;
-			ctx.beginPath();
-			ctx.arc(px, py, ringR, 0, Math.PI * 2);
-			ctx.stroke();
+					const ringR = 6.5 + 1.8 * Math.sin(t * 0.004 + s.n);
+					const pg = ctx.createRadialGradient(x, y, 0, x, y, ringR * 2);
+					pg.addColorStop(0, 'rgba(240, 252, 255, 0.95)');
+					pg.addColorStop(0.4, `hsla(${hue}, 100%, 75%, 0.55)`);
+					pg.addColorStop(1, `hsla(${hue}, 100%, 60%, 0)`);
+					ctx.fillStyle = pg;
+					ctx.beginPath();
+					ctx.arc(x, y, ringR * 2, 0, Math.PI * 2);
+					ctx.fill();
 
-			// ride the interactive label on top of the node
-			if (portalEl) {
-				portalEl.style.left = px + 'px';
-				portalEl.style.top = py + 'px';
-				portalEl.style.opacity = '1';
-				portalEl.classList.toggle('flip', px > w * 0.6);
+					ctx.strokeStyle = `hsla(${hue}, 100%, 82%, 0.6)`;
+					ctx.lineWidth = 1.2;
+					ctx.beginPath();
+					ctx.arc(x, y, ringR, 0, Math.PI * 2);
+					ctx.stroke();
+				} else {
+					// offline / unprobed: a dim ember waiting to come online
+					const dim = status === 'unknown' ? 0.3 + 0.15 * Math.sin(t * 0.003 + s.n) : 0.22;
+					ctx.fillStyle = `hsla(${hue}, 60%, 62%, ${dim})`;
+					ctx.fillRect(x - 1.25, y - 1.25, 2.5, 2.5);
+				}
+			}
+
+			// hover highlight + label pill riding the hovered node
+			hoveredIdx = hovered;
+			canvas.style.cursor = hovered >= 0 ? 'pointer' : '';
+			if (hovered >= 0) pillSite = SITES[hovered];
+			else if (!pillHot) pillSite = null;
+			if (pillEl && pillSite) {
+				const pi = SITES.indexOf(pillSite);
+				const x = fleetXY[pi * 2];
+				const y = fleetXY[pi * 2 + 1];
+				ctx.strokeStyle = 'rgba(235, 250, 255, 0.9)';
+				ctx.lineWidth = 1.4;
+				ctx.beginPath();
+				ctx.arc(x, y, 10 + Math.sin(t * 0.006) * 1.5, 0, Math.PI * 2);
+				ctx.stroke();
+				pillEl.style.left = x + 'px';
+				pillEl.style.top = y + 'px';
+				pillEl.classList.toggle('flip', x > w * 0.6);
 			}
 
 			// wide ambient halo
@@ -218,28 +271,33 @@
 		return () => {
 			cancelAnimationFrame(raf);
 			window.removeEventListener('resize', resize);
+			window.removeEventListener('mousemove', onMove);
+			document.removeEventListener('mouseleave', onLeave);
+			canvas.removeEventListener('click', onClick);
 		};
 	});
 </script>
 
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
 
-<a
-	bind:this={portalEl}
-	class="portal"
-	href={portal.href}
-	target="_blank"
-	rel="noopener noreferrer"
-	title={portal.href}
-	onmouseenter={() => (portalHot = true)}
-	onmouseleave={() => (portalHot = false)}
-	onfocus={() => (portalHot = true)}
-	onblur={() => (portalHot = false)}
->
-	<span class="dot" aria-hidden="true"></span>
-	<span class="label">{portal.label}</span>
-	<span class="arrow" aria-hidden="true">↗</span>
-</a>
+{#if pillSite}
+	{@const status = fleet.status[pillSite.name]}
+	<a
+		bind:this={pillEl}
+		class="portal"
+		class:offline={status !== 'online'}
+		href={siteUrl(pillSite)}
+		target="_blank"
+		rel="noopener noreferrer"
+		title={siteUrl(pillSite)}
+		onmouseenter={() => (pillHot = true)}
+		onmouseleave={() => ((pillHot = false), (pillSite = null))}
+	>
+		<span class="dot" aria-hidden="true"></span>
+		<span class="label">{pillSite.label}</span>
+		<span class="status">{status === 'online' ? '↗' : status === 'offline' ? 'OFFLINE' : '···'}</span>
+	</a>
+{/if}
 
 <style>
 	canvas {
@@ -256,7 +314,6 @@
 		top: 0;
 		/* nudged to the right of the node so the glowing dot stays visible */
 		transform: translate(0.85rem, -50%);
-		opacity: 0; /* revealed on the first frame once positioned */
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
@@ -300,8 +357,21 @@
 		box-shadow: 0 0 8px rgba(150, 230, 255, 0.95);
 		animation: portal-pulse 1.8s ease-in-out infinite;
 	}
-	.portal .arrow {
+	.portal .status {
 		color: #8fd6ff;
+	}
+	.portal.offline {
+		border-color: rgba(120, 160, 210, 0.3);
+		box-shadow: none;
+	}
+	.portal.offline .dot {
+		background: #7e94b8;
+		box-shadow: none;
+		animation: none;
+	}
+	.portal.offline .status {
+		color: #5f87c8;
+		font-size: 0.55rem;
 	}
 
 	@keyframes portal-pulse {
