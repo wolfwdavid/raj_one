@@ -92,12 +92,13 @@
 		background: #02040d;
 		color: #cfe6ff;
 		font-family: 'Share Tech Mono', monospace;
-		overflow: hidden;
 	}
 
 	.hud {
-		position: fixed;
-		inset: 0;
+		position: relative;
+		min-height: 100vh;
+		min-height: 100dvh;
+		box-sizing: border-box;
 		display: grid;
 		grid-template-columns: clamp(200px, 19vw, 280px) 1fr clamp(200px, 19vw, 280px);
 		grid-template-rows: auto 1fr auto;
@@ -147,7 +148,6 @@
 		gap: 0.8rem;
 		grid-row: 2;
 		min-height: 0;
-		overflow: hidden;
 	}
 	.left {
 		grid-column: 1;
@@ -267,7 +267,6 @@
 		.hud {
 			grid-template-columns: 1fr 1fr;
 			grid-template-rows: auto 1fr 1fr auto;
-			overflow-y: auto;
 		}
 		.left {
 			grid-column: 1;
