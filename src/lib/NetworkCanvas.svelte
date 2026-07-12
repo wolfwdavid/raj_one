@@ -16,6 +16,10 @@
 	const fleetRadius = (s: FleetSite) => 0.55 + 0.4 * ((s.n * 0.618034) % 1);
 	const HIT_RADIUS = 13; // px hover hit-test around each fleet node
 
+	// Featured gateway — keeps a permanently visible label pill on its node.
+	const FEATURED = SITES.find((s) => s.name === 'raj_two');
+	const FEATURED_LABEL = 'RAJ · TWO';
+
 	interface Particle {
 		angle: number; // base polar angle
 		radius: number; // base distance from core (0..1 of max)
@@ -34,6 +38,8 @@
 	let pillEl: HTMLAnchorElement | undefined = $state();
 	let pillHot = false; // true while the label pill itself is hovered/focused
 	let pillSite: FleetSite | null = $state(null); // fleet node currently under the pointer
+	let featuredEl: HTMLAnchorElement | undefined = $state();
+	let featuredHot = false; // true while the featured pill is hovered/focused
 
 	function gaussian(): number {
 		// Box–Muller, clamped
@@ -238,10 +244,28 @@
 				}
 			}
 
+			// featured gateway — permanently labelled pill riding its node
+			if (FEATURED && featuredEl) {
+				const fi = SITES.indexOf(FEATURED);
+				const fx = fleetXY[fi * 2];
+				const fy = fleetXY[fi * 2 + 1];
+				if (featuredHot) {
+					ctx.strokeStyle = 'rgba(235, 250, 255, 0.9)';
+					ctx.lineWidth = 1.4;
+					ctx.beginPath();
+					ctx.arc(fx, fy, 11 + Math.sin(t * 0.006) * 1.5, 0, Math.PI * 2);
+					ctx.stroke();
+				}
+				featuredEl.style.left = fx + 'px';
+				featuredEl.style.top = fy + 'px';
+				featuredEl.style.opacity = '1';
+				featuredEl.classList.toggle('flip', fx > w * 0.6);
+			}
+
 			// hover highlight + label pill riding the hovered node
 			hoveredIdx = hovered;
 			canvas.style.cursor = hovered >= 0 ? 'pointer' : '';
-			if (hovered >= 0) pillSite = SITES[hovered];
+			if (hovered >= 0 && SITES[hovered] !== FEATURED) pillSite = SITES[hovered];
 			else if (!pillHot) pillSite = null;
 			if (pillEl && pillSite) {
 				const pi = SITES.indexOf(pillSite);
@@ -279,6 +303,25 @@
 </script>
 
 <canvas bind:this={canvas} aria-hidden="true"></canvas>
+
+{#if FEATURED}
+	<a
+		bind:this={featuredEl}
+		class="portal featured"
+		href={siteUrl(FEATURED)}
+		target="_blank"
+		rel="noopener noreferrer"
+		title={siteUrl(FEATURED)}
+		onmouseenter={() => (featuredHot = true)}
+		onmouseleave={() => (featuredHot = false)}
+		onfocus={() => (featuredHot = true)}
+		onblur={() => (featuredHot = false)}
+	>
+		<span class="dot" aria-hidden="true"></span>
+		<span class="label">{FEATURED_LABEL}</span>
+		<span class="status">↗</span>
+	</a>
+{/if}
 
 {#if pillSite}
 	{@const status = fleet.status[pillSite.name]}
@@ -359,6 +402,9 @@
 	}
 	.portal .status {
 		color: #8fd6ff;
+	}
+	.portal.featured {
+		opacity: 0; /* revealed on the first frame once positioned */
 	}
 	.portal.offline {
 		border-color: rgba(120, 160, 210, 0.3);
