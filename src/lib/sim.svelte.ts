@@ -68,7 +68,7 @@ export const sim = $state({
 		{ from: 'Maya Chen', text: 'ok the demo sold me. pricing?', at: clock() },
 		{ from: 'Diego Reyes', text: 'we want the full outreach package', at: clock() }
 	] as Reply[],
-	ticker: 'ALL SYSTEMS NOMINAL — 5 AGENTS ACTIVE — OUTREACH BATCH 47 RUNNING — NEXT INVOICE CYCLE IN 02:14:33 — '
+	ticker: 'SIMULATED DATA — ALL SYSTEMS NOMINAL — 5 AGENTS ACTIVE — OUTREACH BATCH 47 RUNNING — NEXT INVOICE CYCLE IN 02:14:33 — '
 });
 
 let timers: ReturnType<typeof setInterval>[] = [];

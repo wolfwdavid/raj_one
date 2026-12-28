@@ -23,6 +23,10 @@
 <div class="hud">
 	<header class="topbar">
 		<h1>R.A.J. <span>// OPS</span></h1>
+		<p class="sim-note">
+			<strong>SIMULATED DATA</strong> — stats, outreach, clients, agents, generation and replies
+			are randomly generated demo figures. Only FLEET is live.
+		</p>
 		<div class="clock">
 			<div class="time">{sim.time}</div>
 			<div class="date">{sim.date}</div>
@@ -151,6 +155,15 @@
 	h1 span {
 		color: #5f9dff;
 		font-weight: 500;
+	}
+
+	.sim-note {
+		flex: 1;
+		margin: 0 1rem;
+		text-align: center;
+		font-size: 0.74rem;
+		letter-spacing: 0.08em;
+		color: #ffd27a;
 	}
 
 	.clock {
